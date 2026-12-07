@@ -13,7 +13,10 @@
   var lerp = function (a, b, t) { return a + (b - a) * t; };
   var map = function (v, a, b, c, e) { return c + (e - c) * clamp((v - a) / (b - a), 0, 1); };
   var ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-  if (hasG) gsap.registerPlugin(ScrollTrigger);
+  if (hasG) {
+    gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true });
+  }
 
   /* ---------- smooth scroll ---------- */
   var lenis = null;
@@ -751,18 +754,18 @@
       var cv = d.createElement('canvas'); cv.className = 'fxlines'; cv.setAttribute('aria-hidden', 'true'); sec.insertBefore(cv, sec.firstChild);
       var ctx = cv.getContext('2d'), W = 0, H = 0, dpr = Math.min(2, w.devicePixelRatio || 1), vis = false, last = 0;
       var TAN = Math.tan(27.5 * Math.PI / 180);   // the angle every cut on this page is made at
-      var GAP = 96, JOG = 9, rails = 0, P = [];
+      var GAP = 210, JOG = 9, rails = 0, P = [], lastCanvasW = 0;
 
       function xAt(rail, y) { return rail * GAP - H * TAN * 0.5 + (H - y) * TAN; }
       function rnd(a, b) { return a + Math.random() * (b - a); }
 
       function spawn(p, seeded) {
         p.rail = Math.floor(rnd(0, rails));
-        p.len = rnd(70, 260);
-        p.sp = rnd(70, 230);
-        p.wt = Math.random() < .3 ? 2 : 1;
-        p.y = seeded ? rnd(-p.len, H) : -p.len - rnd(0, 400);
-        p.kink = Math.random() < .3 ? 1 : 0;
+        p.len = rnd(65, 190);
+        p.sp = rnd(48, 125);
+        p.wt = 1;
+        p.y = seeded ? rnd(-p.len, H) : -p.len - rnd(220, 900);
+        p.kink = Math.random() < .2 ? 1 : 0;
         p.dir = Math.random() < .5 ? 1 : -1;
         p.ky = 0;
         return p;
@@ -770,27 +773,35 @@
 
       function size() {
         var r = sec.getBoundingClientRect(); W = r.width; H = r.height;
+        if (!W || !H) return;
+        lastCanvasW = W;
         cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         rails = Math.ceil((W + H * TAN) / GAP) + 2;
-        var n = Math.max(8, Math.min(18, Math.round(W / 110)));
+        var n = Math.max(2, Math.min(5, Math.round(W / 340)));
         P = []; for (var i = 0; i < n; i++) P.push(spawn({}, true));
       }
-      size(); w.addEventListener('resize', size);
+      size();
+      w.addEventListener('resize', function () {
+        var r = sec.getBoundingClientRect();
+        if (Math.abs(r.width - lastCanvasW) > 1) size();
+      }, { passive: true });
       new IntersectionObserver(function (e) { vis = e[0].isIntersecting; if (vis) { last = 0; requestAnimationFrame(draw); } }).observe(sec);
 
       function draw(now) {
         if (!vis) return;
         var dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now;
+        ctx.globalAlpha = 1;
         ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
         ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 
-        // the fixed rails: dead straight, on the mark's angle
+        // minimal fixed rails: subtle & spacious on the 27.5° ΣIM angle
+        ctx.globalAlpha = 0.42;
         ctx.strokeStyle = RAIL; ctx.lineWidth = 1;
         ctx.beginPath();
         for (var i = 0; i < rails; i++) { ctx.moveTo(xAt(i, -2), -2); ctx.lineTo(xAt(i, H + 2), H + 2); }
         ctx.stroke();
 
-        // current travelling down them, with the occasional step across
+        // sparse, calm teal energy pulses travelling down the rails
         ctx.strokeStyle = '#38E0CF';
         for (var k = 0; k < P.length; k++) {
           var p = P[k];
@@ -799,6 +810,7 @@
           var head = p.y, tail = p.y - p.len;
           if (p.kink && !p.ky) p.ky = tail + p.len * rnd(.3, .7);
           var r2 = p.kink ? Math.max(0, Math.min(rails - 1, p.rail + p.dir)) : p.rail;
+          ctx.globalAlpha = 0.62;
           ctx.lineWidth = p.wt;
           ctx.beginPath();
           if (p.kink && p.ky > tail && p.ky + JOG < head) {
@@ -811,12 +823,14 @@
             ctx.lineTo(xAt(p.rail, head), head);
           }
           ctx.stroke();
-          // a harder leading edge, so every stroke ends on a clean cut
-          ctx.lineWidth = p.wt + 1;
+          // clean leading tip
+          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = p.wt + 0.75;
           ctx.beginPath();
-          ctx.moveTo(xAt(r2, head - 16), head - 16); ctx.lineTo(xAt(r2, head), head);
+          ctx.moveTo(xAt(r2, head - 14), head - 14); ctx.lineTo(xAt(r2, head), head);
           ctx.stroke();
         }
+        ctx.globalAlpha = 1;
         requestAnimationFrame(draw);
       }
     }
