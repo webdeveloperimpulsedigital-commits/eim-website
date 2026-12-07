@@ -11,6 +11,9 @@ const dirSlash = {
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       const [path, query] = req.url.split('?');
+      if (path === '/home-v2' || path === '/home-v2/') {
+        res.statusCode = 302; res.setHeader('Location', '/home-2/' + (query ? '?' + query : '')); return res.end();
+      }
       if (path !== '/' && !path.endsWith('/') && !/\.[a-z0-9]+$/i.test(path) && existsSync(resolve(__dirname, '.' + path, 'index.html'))) {
         res.statusCode = 301; res.setHeader('Location', path + '/' + (query ? '?' + query : '')); return res.end();
       }
@@ -47,7 +50,8 @@ export default defineConfig({
         contact: resolve(__dirname, 'contact-us/index.html'),
         leadership: resolve(__dirname, 'leadership/index.html'),
         service: resolve(__dirname, 'solutions/after-sales-service/index.html'),
-        careers: resolve(__dirname, 'careers/index.html')
+        careers: resolve(__dirname, 'careers/index.html'),
+        home2: resolve(__dirname, 'home-2/index.html')
       }
     }
   }
