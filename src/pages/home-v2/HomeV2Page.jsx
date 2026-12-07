@@ -81,7 +81,7 @@ export default function HomeV2Page() {
       await loadParallel(vendorScripts);
       if (isCancelled) return;
       window.dispatchEvent(new Event('eim-vendor-ready'));
-      const mainSrc = url('assets/js/home-v2.js');
+      const mainSrc = `${url('assets/js/home-v2.js')}?v=2`;
       if (!document.querySelector(`script[src="${mainSrc}"]`)) {
         await new Promise((resolve) => {
           const script = document.createElement('script');
