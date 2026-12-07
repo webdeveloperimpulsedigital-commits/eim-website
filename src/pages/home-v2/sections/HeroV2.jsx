@@ -140,6 +140,16 @@ export default function HeroV2() {
     };
   }, []);
 
+  const handleScrollDown = () => {
+    const next = document.getElementById('motion');
+    if (!next) return;
+    if (window.__lenis) {
+      window.__lenis.scrollTo(next, { offset: -64, duration: 1.4 });
+    } else {
+      next.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
     <section className="hero v2-hero" id="top" aria-label="Energy In Motion Hero Video">
       <div className="hero__pin" id="heroPinV2" ref={pinRef}>
@@ -167,6 +177,18 @@ export default function HeroV2() {
           </defs>
           <rect ref={maskCoverRef} x="0" y="0" width="1440" height="900" fill="#FFFFFF" mask="url(#heroCutoutV2)" />
         </svg>
+
+        <button
+          type="button"
+          className="v2-hero__scroll"
+          onClick={handleScrollDown}
+          aria-label="Scroll down"
+        >
+          <span>Scroll</span>
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 3.5v12M4.5 10.5L10 16l5.5-5.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" strokeLinejoin="miter" />
+          </svg>
+        </button>
       </div>
     </section>
   );

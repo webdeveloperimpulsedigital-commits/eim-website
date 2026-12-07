@@ -1137,6 +1137,64 @@ body.is-home-v2 .hdr.is-solid .hdr__right .btn {
   z-index: 2;
   pointer-events: none;
 }
+.v2-hero__scroll {
+  position: absolute;
+  z-index: 5;
+  right: var(--gut);
+  bottom: calc(clamp(18px, 2.8vw, 34px) + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 22px;
+  background: rgba(1, 38, 45, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #FFFFFF;
+  font-family: var(--f);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  cursor: pointer;
+  transition: background 0.3s var(--ease), color 0.3s var(--ease), transform 0.3s var(--ease);
+}
+.v2-hero__scroll svg {
+  width: 17px;
+  height: 17px;
+  color: var(--teal);
+  animation: v2ScrollBounce 1.6s ease-in-out infinite;
+  transition: color 0.3s var(--ease);
+}
+.v2-hero__scroll:hover {
+  background: var(--teal);
+  color: var(--ink);
+  transform: translateY(-2px);
+}
+.v2-hero__scroll:hover svg {
+  color: var(--ink);
+}
+@keyframes v2ScrollBounce {
+  0%, 100% {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+@media (max-width: 760px) {
+  .v2-hero__scroll {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 0.74rem;
+    gap: 7px;
+  }
+  .v2-hero__scroll svg {
+    width: 15px;
+    height: 15px;
+  }
+}
 
 /* ================= HOME V2 — TRACTION STAT BOXES WITH #38E0CF HOVER FILL ================= */
 .motion .stats {
@@ -1492,6 +1550,7 @@ body.is-home-v2 {
   height: 100svh;
   overflow: hidden;
   background: #FFFFFF;
+  contain: layout style;
 }
 .v2-ribbon__intro {
   position: absolute;
@@ -3171,6 +3230,8 @@ body.is-home-v2 .awards li:hover span {
     padding-inline: var(--gut);
     width: max-content;
     will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
   body.is-home-v2 .v2-mob-card {
     --mob-h: min(calc((100svh - 134px) / 2), calc(92vw / 1.5));

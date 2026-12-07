@@ -110,7 +110,6 @@ export default function HomeV2Page() {
       <main id="main">
         <HeroV2 />
         <ProofStripV2 />
-        <TalegaonRibbonV2 />
         <DieselCostCalculatorV2 />
         <ReliefManifestoV2 />
         <SwapSequenceV2 />
@@ -119,6 +118,7 @@ export default function HomeV2Page() {
         <IndustriesV2 />
         {/* <NetworkExplorerV2 /> — hidden from Home 2 for now (kept for internal page later) */}
         <TimelineProofV2 />
+        <TalegaonRibbonV2 />
         <BackersV2 />
         <FaqV2 />
         <CareersV2 />

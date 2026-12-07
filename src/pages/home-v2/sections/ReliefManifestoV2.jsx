@@ -104,11 +104,12 @@ export default function ReliefManifestoV2() {
 
     let vw = window.innerWidth;
     let vh = window.innerHeight;
+    let lastWinW = window.innerWidth;
     let vpW = viewport.clientWidth || vw * 0.65;
     let stripW = 2200;
     let totalScrollVh = 2.8;
 
-    const measure = () => {
+    const measure = (refreshST = true) => {
       vw = scene.clientWidth || window.innerWidth;
       vh = scene.clientHeight || window.innerHeight;
       vpW = viewport.clientWidth || vw * 0.65;
@@ -119,15 +120,21 @@ export default function ReliefManifestoV2() {
         ? Math.max(1.75, Math.min(2.6, (travel / vw) * 0.95))
         : Math.max(2.2, (travel / vw) * 1.35);
       track.style.height = `${Math.round((1 + totalScrollVh) * vh)}px`;
-      if (window.ScrollTrigger) {
+      if (refreshST && window.ScrollTrigger) {
         window.ScrollTrigger.refresh();
       }
     };
 
-    measure();
-    window.addEventListener('resize', measure);
+    measure(false);
+    const onResize = () => {
+      const curW = window.innerWidth;
+      if (Math.abs(curW - lastWinW) <= 1) return;
+      lastWinW = curW;
+      measure(true);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(measure);
+      document.fonts.ready.then(() => measure(true));
     }
 
     let isVisible = true;
@@ -224,7 +231,7 @@ export default function ReliefManifestoV2() {
     return () => {
       cancelAnimationFrame(rafId);
       io.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', onResize);
     };
   }, []);
 

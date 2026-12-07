@@ -66,136 +66,215 @@ export default function TalegaonRibbonV2() {
 
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    let vw = window.innerWidth;
-    let vh = window.innerHeight;
+    let vw = stage.clientWidth || window.innerWidth;
+    let vh = stage.clientHeight || window.innerHeight;
+    let lastWinW = window.innerWidth;
+    let isPhone = vw <= 900;
     let railW = 6000;
     let mobW1 = 1600;
     let mobW2 = 1600;
+    let trackH = Math.round(vh * 3.5);
 
-    const measure = () => {
-      vw = stage.clientWidth || window.innerWidth;
-      vh = stage.clientHeight || window.innerHeight;
-      const isPhone = vw <= 900;
+    let p = 0;
+    let lastPaintedP = -1;
+    let lastTs = 0;
+
+    const measureRails = () => {
       railW = rail.scrollWidth || 6000;
       mobW1 = mobRail1Ref.current ? mobRail1Ref.current.scrollWidth : 1600;
       mobW2 = mobRail2Ref.current ? mobRail2Ref.current.scrollWidth : 1600;
+      lastPaintedP = -1;
+    };
+
+    const measure = (refreshST = true) => {
+      vw = stage.clientWidth || window.innerWidth;
+      vh = stage.clientHeight || window.innerHeight;
+      isPhone = vw <= 900;
+      measureRails();
       const activeSpan = isPhone ? Math.max(mobW1, mobW2) : railW;
       const scrollDistance = isPhone
         ? Math.max(2.0 * vh, (activeSpan - vw) * 0.72 + 1.05 * vh)
         : Math.max(3.0 * vh, (railW - vw) * 0.48 + 1.55 * vh);
-      track.style.height = `${Math.round(vh + scrollDistance)}px`;
-      if (window.ScrollTrigger) {
+      trackH = Math.round(vh + scrollDistance);
+      track.style.height = `${trackH}px`;
+      if (refreshST && window.ScrollTrigger) {
         window.ScrollTrigger.refresh();
       }
     };
 
-    measure();
-    window.addEventListener('resize', measure);
+    measure(false);
+    // Ignore mobile browser URL-bar height resizes; only re-measure when width or orientation changes
+    const onResize = () => {
+      const curW = window.innerWidth;
+      if (Math.abs(curW - lastWinW) <= 1) return;
+      lastWinW = curW;
+      measure(true);
+    };
+    const onOrientation = () => {
+      setTimeout(() => {
+        lastWinW = window.innerWidth;
+        measure(true);
+      }, 150);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('orientationchange', onOrientation);
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(measure);
+      document.fonts.ready.then(() => measure(true));
+    }
+
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => measureRails());
+      ro.observe(rail);
+      if (mobRail1Ref.current) ro.observe(mobRail1Ref.current);
+      if (mobRail2Ref.current) ro.observe(mobRail2Ref.current);
     }
 
     let isVisible = true;
+    let needsSnap = true;
     const io = new IntersectionObserver(
       (entries) => {
-        isVisible = entries[0].isIntersecting;
+        const nowVis = entries[0].isIntersecting;
+        if (nowVis && !isVisible) needsSnap = true;
+        isVisible = nowVis;
       },
-      { rootMargin: '300px 0px' }
+      { rootMargin: '240px 0px' }
     );
     io.observe(track);
 
-    let p = 0;
+    const render = (now) => {
+      const dt = lastTs ? clamp((now - lastTs) / 1000, 0.001, 0.05) : 0.016;
+      lastTs = now;
 
-    const render = () => {
       const rect = track.getBoundingClientRect();
-      const maxScroll = Math.max(1, track.offsetHeight - vh);
+      const maxScroll = Math.max(1, trackH - vh);
       const target = reduce ? 0.38 : clamp(-rect.top / maxScroll, 0, 1);
 
-      // Buttery scroll inertia for smooth transitions
-      p += (target - p) * 0.075;
-      if (Math.abs(target - p) < 0.00008) p = target;
+      if (needsSnap || reduce) {
+        p = target;
+        needsSnap = false;
+      } else {
+        // Time-delta normalized smoothing: velvety on desktop, crisp & lag-free on 60–120Hz mobile touch
+        const rate = isPhone ? 15 : 7.5;
+        const alpha = 1 - Math.exp(-rate * dt);
+        p += (target - p) * alpha;
+        if (Math.abs(target - p) < 0.0001) p = target;
+      }
+
+      if (Math.abs(p - lastPaintedP) < 0.00005) return;
+      lastPaintedP = p;
 
       // Beat 1: Opposite-sliding TALEGAON / COMPLEX + centered title gently rises, holds, then dissolves upward
       const rise = 1 - out(span(p, 0, 0.11));
-      const run = mix(-42, 86, ease(span(p, 0, 0.34)));
+      const runPx = (mix(-42, 86, ease(span(p, 0, 0.34))) / 100) * vw;
+      const risePx = rise * 0.16 * vh;
       const hlAlpha = 1 - ease(span(p, 0.19, 0.29));
+      const hlVis = hlAlpha > 0.002 ? 'visible' : 'hidden';
 
       if (l1Ref.current) {
-        l1Ref.current.style.transform = `translate3d(${run}vw,${rise * 16}vh,0)`;
-        l1Ref.current.style.opacity = hlAlpha;
+        l1Ref.current.style.visibility = hlVis;
+        if (hlAlpha > 0.002) {
+          l1Ref.current.style.transform = `translate3d(${runPx.toFixed(1)}px,${risePx.toFixed(1)}px,0)`;
+          l1Ref.current.style.opacity = hlAlpha.toFixed(4);
+        }
       }
       if (l2Ref.current) {
-        l2Ref.current.style.transform = `translate3d(${-run}vw,${rise * 16}vh,0)`;
-        l2Ref.current.style.opacity = hlAlpha;
+        l2Ref.current.style.visibility = hlVis;
+        if (hlAlpha > 0.002) {
+          l2Ref.current.style.transform = `translate3d(${(-runPx).toFixed(1)}px,${risePx.toFixed(1)}px,0)`;
+          l2Ref.current.style.opacity = hlAlpha.toFixed(4);
+        }
       }
 
       const capOut = ease(span(p, 0.16, 0.27));
       const capA = 1 - capOut;
       const capScale = 1 - capOut * 0.04;
-      const capLiftY = rise * 16 - capOut * 4.5;
+      const capLiftPx = (rise * 0.16 - capOut * 0.045) * vh;
       if (capRef.current) {
-        capRef.current.style.opacity = capA;
-        capRef.current.style.transform = `translate(-50%,calc(-50% + ${capLiftY}vh)) scale(${capScale.toFixed(4)})`;
+        capRef.current.style.visibility = capA > 0.002 ? 'visible' : 'hidden';
+        if (capA > 0.002) {
+          capRef.current.style.opacity = capA.toFixed(4);
+          capRef.current.style.transform = `translate3d(-50%,calc(-50% + ${capLiftPx.toFixed(1)}px),0) scale(${capScale.toFixed(4)})`;
+        }
       }
 
-      if (glowRef.current) glowRef.current.style.opacity = Math.max(0, 1 - ease(span(p, 0.18, 0.32)));
+      if (glowRef.current) {
+        const gA = Math.max(0, 1 - ease(span(p, 0.18, 0.32)));
+        glowRef.current.style.visibility = gA > 0.002 ? 'visible' : 'hidden';
+        if (gA > 0.002) glowRef.current.style.opacity = gA.toFixed(4);
+      }
 
       // Full-bleed Talegaon factory background gently settles and fades out smoothly as the slider rises in
       if (bgPhotoRef.current) {
         const bgFade = 1 - ease(span(p, 0.19, 0.34));
-        bgPhotoRef.current.style.opacity = bgFade.toFixed(4);
-      }
-      if (bgImgRef.current) {
-        const bgScale = mix(1.07, 1.0, ease(span(p, 0, 0.34)));
-        bgImgRef.current.style.transform = `scale(${bgScale.toFixed(4)})`;
+        bgPhotoRef.current.style.visibility = bgFade > 0.002 ? 'visible' : 'hidden';
+        if (bgFade > 0.002) {
+          bgPhotoRef.current.style.opacity = bgFade.toFixed(4);
+          if (bgImgRef.current) {
+            const bgScale = mix(1.07, 1.0, ease(span(p, 0, 0.34)));
+            bgImgRef.current.style.transform = `scale(${bgScale.toFixed(4)})`;
+          }
+        }
       }
 
-      // Beat 2: First full-width photo rises, scales gently to 1.0, and settles smoothly before sliding begins
+      // Beat 2: Slider rises in smoothly; avoid nested scale() on mobile GPU to prevent texture flicker
       const slideIn = ease(span(p, 0.22, 0.36));
-      const slideY = (1 - slideIn) * 68;
-      const slideScale = 0.94 + slideIn * 0.06;
-      sliderWrap.style.opacity = slideIn;
-      sliderWrap.style.transform = `translate3d(0, ${slideY.toFixed(1)}px, 0) scale(${slideScale.toFixed(4)})`;
+      sliderWrap.style.visibility = slideIn > 0.002 ? 'visible' : 'hidden';
+      sliderWrap.style.opacity = slideIn.toFixed(4);
+      if (slideIn >= 0.999) {
+        sliderWrap.style.transform = 'none';
+      } else if (isPhone) {
+        const slideY = (1 - slideIn) * 44;
+        sliderWrap.style.transform = `translate3d(0,${slideY.toFixed(1)}px,0)`;
+      } else {
+        const slideY = (1 - slideIn) * 68;
+        const slideScale = 0.94 + slideIn * 0.06;
+        sliderWrap.style.transform = `translate3d(0,${slideY.toFixed(1)}px,0) scale(${slideScale.toFixed(4)})`;
+      }
       sliderWrap.style.pointerEvents = slideIn > 0.4 ? 'auto' : 'none';
 
-      // Beat 3: Soft ease-in / ease-out horizontal glide across all 7 full-width photos
+      // Beat 3: Soft ease-in / ease-out horizontal glide across all photos
       const rawSlide = span(p, 0.36, 0.97);
-      // Gentle start/end ramp while keeping the middle cruise linear and responsive
       const slideProgress = rawSlide < 0.08
         ? (rawSlide * rawSlide) / 0.16
         : rawSlide > 0.92
           ? 1 - ((1 - rawSlide) * (1 - rawSlide)) / 0.16
           : (rawSlide - 0.04) / 0.92;
       const sp = clamp(slideProgress, 0, 1);
-      const maxShift = Math.max(0, railW - vw);
-      rail.style.transform = `translate3d(${(-sp * maxShift).toFixed(1)}px, 0, 0)`;
 
-      // Mobile two-row opposite-gliding 3:2 filmstrip (top glides left, bottom glides right)
-      if (mobRail1Ref.current) {
-        const s1 = Math.max(0, mobW1 - vw);
-        mobRail1Ref.current.style.transform = `translate3d(${(-sp * s1).toFixed(1)}px, 0, 0)`;
-      }
-      if (mobRail2Ref.current) {
-        const s2 = Math.max(0, mobW2 - vw);
-        mobRail2Ref.current.style.transform = `translate3d(${(-(1 - sp) * s2).toFixed(1)}px, 0, 0)`;
-      }
-      if (progBarRef.current) {
-        progBarRef.current.style.transform = `scaleX(${clamp(sp, 0.06, 1).toFixed(4)})`;
+      if (isPhone) {
+        if (mobRail1Ref.current) {
+          const s1 = Math.max(0, mobW1 - vw);
+          mobRail1Ref.current.style.transform = `translate3d(${(-sp * s1).toFixed(1)}px,0,0)`;
+        }
+        if (mobRail2Ref.current) {
+          const s2 = Math.max(0, mobW2 - vw);
+          mobRail2Ref.current.style.transform = `translate3d(${(-(1 - sp) * s2).toFixed(1)}px,0,0)`;
+        }
+        if (progBarRef.current) {
+          progBarRef.current.style.transform = `scaleX(${clamp(sp, 0.06, 1).toFixed(4)})`;
+        }
+      } else {
+        const maxShift = Math.max(0, railW - vw);
+        rail.style.transform = `translate3d(${(-sp * maxShift).toFixed(1)}px,0,0)`;
       }
     };
 
     let rafId = 0;
-    const loop = () => {
-      if (isVisible) render();
+    const loop = (now) => {
+      if (isVisible) render(now);
+      else lastTs = 0;
       rafId = requestAnimationFrame(loop);
     };
-    render();
+    render(performance.now());
     rafId = requestAnimationFrame(loop);
 
     return () => {
       cancelAnimationFrame(rafId);
       io.disconnect();
-      window.removeEventListener('resize', measure);
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onOrientation);
     };
   }, []);
 
