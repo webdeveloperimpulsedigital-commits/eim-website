@@ -9,6 +9,7 @@ export default function HeroV2() {
   const maskCoverRef = useRef(null);
   const glyphRef = useRef(null);
   const videoRef = useRef(null);
+  const scrollBtnRef = useRef(null);
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches
   );
@@ -63,6 +64,9 @@ export default function HeroV2() {
         `translate(${G.ox} ${G.oy}) scale(${s}) translate(${-G.ox} ${-G.oy}) translate(${G.gx} ${G.gy}) scale(${G.k})`
       );
       svg.style.opacity = p > 0.76 ? '0' : '1';
+      if (scrollBtnRef.current) {
+        scrollBtnRef.current.classList.toggle('is-hidden', p > 0.04);
+      }
     };
 
     const layout = () => {
@@ -179,12 +183,13 @@ export default function HeroV2() {
         </svg>
 
         <button
+          ref={scrollBtnRef}
           type="button"
           className="v2-hero__scroll"
           onClick={handleScrollDown}
           aria-label="Scroll down"
         >
-          <span>Scroll</span>
+          <span>Scroll down</span>
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M10 3.5v12M4.5 10.5L10 16l5.5-5.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" strokeLinejoin="miter" />
           </svg>
